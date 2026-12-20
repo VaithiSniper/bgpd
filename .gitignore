@@ -1,2 +1,7 @@
 /target
 .idea
+.venv-functional/
+__pycache__/
+tests/functional/*.html
+tests/functional/*.xml
+tests/functional/.venv-functional/

@@ -1,4 +1,3 @@
-use crate::packet::{BGPHeader, BGPMessageType};
 use crate::util::log_debug;
 use std::fmt;
 
@@ -50,6 +49,8 @@ impl fmt::Display for NotificationErrorCode {
     }
 }
 
+// | Error Code (1 byte) | Error Subcode (1 byte) | Data (variable) |
+// Fixed 2 bytes + variable length
 pub struct NotificationMessage {
     pub err_code: NotificationErrorCode,
     pub err_sub_code: u8,
@@ -85,17 +86,12 @@ impl NotificationMessage {
     pub fn serialize_payload(&self) -> Vec<u8> {
         let mut buf: Vec<u8> = Vec::new();
 
-        // Construct header
-        let hdr = BGPHeader::new(BGPMessageType::Notification, 21u16);
-        let hdr_bytes = hdr.serialize();
-        buf.extend_from_slice(&hdr_bytes);
-
         // Error code
         buf.push(self.err_code.to_u8());
         // Error sub code
         buf.push(self.err_sub_code);
         // Data
-        buf.extend_from_slice(&self.data.as_slice());
+        buf.extend_from_slice(&self.data);
 
         buf
     }

@@ -31,6 +31,8 @@ impl BGPMessageType {
     }
 }
 
+// | Marker (16 bytes) | Length (2 bytes) | Message Type (1 byte) |
+// Fixed 19 bytes
 #[derive(Debug)]
 pub struct BGPHeader {
     pub marker: [u8; 16],
