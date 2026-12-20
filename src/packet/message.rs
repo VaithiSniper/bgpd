@@ -1,5 +1,7 @@
 use crate::packet::{BGPHeader, BGPMessageType, NotificationMessage, OpenMessage};
 
+pub const BGP_MESSAGE_MAX_LEN: usize = 4096;
+
 pub enum BGPMessage {
     Open(OpenMessage),
     KeepAlive,

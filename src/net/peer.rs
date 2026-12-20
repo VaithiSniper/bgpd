@@ -1,4 +1,4 @@
-use crate::packet::{parse_message, BGPMessage};
+use crate::packet::{BGPMessage, BGP_HEADER_LEN, BGP_MESSAGE_MAX_LEN, parse_header, parse_message};
 use std::io::{Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream};
 
@@ -46,14 +46,25 @@ pub struct PeerReader {
 
 impl PeerReader {
     pub fn recv_message(&mut self) -> Result<BGPMessage, String> {
-        let mut buf = [0; 4096];
+        let mut buf = [0; BGP_MESSAGE_MAX_LEN];
 
-        let n_bytes = self.stream.read(&mut buf).map_err(|e| e.to_string())?;
-
-        if n_bytes == 0 {
-            return Err("Peer disconnected".to_string());
+        // Read exact hdr bytes
+        self.stream
+            .read_exact(&mut buf[..BGP_HEADER_LEN])
+            .map_err(|e| e.to_string())?;
+        let hdr = parse_header(&buf[..BGP_HEADER_LEN])?;
+        let msg_len = hdr.length as usize;
+        if msg_len < BGP_HEADER_LEN || msg_len > BGP_MESSAGE_MAX_LEN {
+            return Err(format!(
+                "Invalid/unsupported BGP message length: {}",
+                msg_len
+            ));
         }
+        // Once validated, read the rest of the payload bytes
+        self.stream
+            .read_exact(&mut buf[BGP_HEADER_LEN..msg_len])
+            .map_err(|e| e.to_string())?;
 
-        parse_message(&buf[..n_bytes])
+        parse_message(&buf[..msg_len])
     }
 }
