@@ -1,4 +1,3 @@
-use crate::packet::{BGPHeader, BGPMessageType};
 use crate::util::{format_bgp_id, log_debug};
 use std::fmt;
 
@@ -6,6 +5,9 @@ const MODULE: &str = "packet.open";
 
 const OPEN_MESSAGE_MIN_LEN: usize = 10;
 
+// | Version (1 byte) | My AS (2 bytes) | Hold Time (2 bytes) | BGP Identifier (4 bytes) |
+// | Optional Parameters Length (1 byte) | Optional Parameters (variable) |
+// Fixed 10 bytes + variable length
 pub struct OpenMessage {
     pub version: u8,
     pub asn: u16,
@@ -39,11 +41,6 @@ impl OpenMessage {
     pub fn serialize_payload(&self) -> Vec<u8> {
         let mut buf: Vec<u8> = Vec::new();
 
-        // Construct header
-        let hdr = BGPHeader::new(BGPMessageType::Open, 29u16);
-        let hdr_bytes = hdr.serialize();
-        buf.extend_from_slice(&hdr_bytes);
-
         // Version
         buf.push(self.version);
         // ASN
@@ -54,6 +51,8 @@ impl OpenMessage {
         buf.extend_from_slice(&self.bgp_id.to_be_bytes());
         // Optional params len
         buf.push(self.opt_len);
+        // Optional params
+        buf.extend_from_slice(&self.opts);
 
         buf
     }

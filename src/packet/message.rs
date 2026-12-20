@@ -1,4 +1,4 @@
-use crate::packet::{BGP_HEADER_LEN, BGPHeader, BGPMessageType, NotificationMessage, OpenMessage};
+use crate::packet::{BGPHeader, BGPMessageType, NotificationMessage, OpenMessage};
 
 pub enum BGPMessage {
     Open(OpenMessage),
@@ -8,23 +8,25 @@ pub enum BGPMessage {
 
 impl BGPMessage {
     pub fn serialize(&self) -> Vec<u8> {
-        let pkt_bytes: Vec<u8>;
+        let hdr_bytes: Vec<u8>;
+        let payload_bytes: Vec<u8>;
+        let msg_type: BGPMessageType;
 
-        match self {
-            BGPMessage::Open(open_msg) => {
-                let payload = open_msg.serialize_payload();
-                pkt_bytes = payload;
-            }
+        // Serialize payload, get len and type for hdr
+        (payload_bytes, msg_type) = match self {
+            BGPMessage::Open(open_msg) => (open_msg.serialize_payload(), BGPMessageType::Open),
             BGPMessage::KeepAlive => {
-                let hdr = BGPHeader::new(BGPMessageType::KeepAlive, BGP_HEADER_LEN as u16);
-                pkt_bytes = hdr.serialize()
+                // No payload to serialize for KeepAlive
+                (Vec::new(), BGPMessageType::KeepAlive)
             }
-            BGPMessage::Notification(notification_msg) => {
-                let payload = notification_msg.serialize_payload();
-                pkt_bytes = payload;
-            }
-        }
+            BGPMessage::Notification(notification_msg) => (
+                notification_msg.serialize_payload(),
+                BGPMessageType::Notification,
+            ),
+        };
+        // Serialize header using payload len
+        hdr_bytes = BGPHeader::new(msg_type, payload_bytes.len() as u16).serialize();
 
-        pkt_bytes
+        [hdr_bytes, payload_bytes].concat()
     }
 }

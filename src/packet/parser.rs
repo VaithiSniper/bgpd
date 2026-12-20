@@ -1,8 +1,8 @@
 use crate::packet::{
-    parse_notification_msg, parse_open_msg, BGPHeader, BGPMessage, BGPMessageType, BGP_HEADER_LEN,
+    BGPHeader, BGPMessage, BGPMessageType,
+    BGP_HEADER_LEN, parse_notification_msg, parse_open_msg,
 };
 
-// | Marker (16 bytes) | Length (2 bytes) | Message Type (1 byte) |
 pub fn parse_header(buf: &[u8]) -> Result<BGPHeader, String> {
     if buf.len() < BGP_HEADER_LEN {
         return Err(String::from("Not enough bytes for BGP Header"));

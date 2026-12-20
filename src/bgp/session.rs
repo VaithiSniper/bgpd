@@ -137,13 +137,14 @@ impl Session {
     }
 
     fn send_open(&mut self) -> Result<(), String> {
+        let opts = Vec::new(); // TODO: Populate optional parameters as per need
         let open_msg = OpenMessage {
             version: 4,
             asn: self.opts.local_as,
             hold_time: self.timers.local_cfg.hold_interval.as_secs() as u16,
             bgp_id: util::ipv4_str_to_u32(&self.opts.router_id)?,
-            opt_len: 0,
-            opts: Vec::new(),
+            opt_len: opts.len() as u8,
+            opts,
         };
         log_debug(
             MODULE,
