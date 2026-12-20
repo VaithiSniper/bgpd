@@ -2,127 +2,63 @@
 
 A minimal BGP daemon written in Rust.
 
-> Work in progress — currently supports BGP session establishment, KEEPALIVE exchange, hold timers, NOTIFICATION
-> messages, and configuration-driven neighbors.
-
-## Features
-
-### Session Management
-
-* BGP OPEN message serialization and parsing
-* BGP KEEPALIVE message support
-* BGP NOTIFICATION message support
-* TCP session establishment and teardown
-* Hold timer monitoring
-* Periodic KEEPALIVE transmission
-* Event-driven session architecture
-* Basic BGP Finite State Machine (FSM)
-
-### Router Daemon
-
-* Configuration-driven router startup
-* Listener for inbound BGP connections
-* Outbound neighbor session initiation
-* Passive neighbors (listen-only)
-* Multiple concurrent BGP sessions
-
 ## Configuration
 
-Routers are configured using TOML.
-
-Example:
-
-```toml
-router_id = "127.0.0.1"
-local_as = 65001
-listen_addr = "127.0.0.1:8000"
-keepalive_interval = 30
-hold_interval = 90
-
-[[neighbors]]
-address = "127.0.0.1:9000"
-peer_as = 65002
-passive = true
-```
-
-### Router Fields
-
-| Field                | Description                                                                  |
-|----------------------|------------------------------------------------------------------------------|
-| `router_id`          | BGP Router ID.                                                               |
-| `local_as`           | Local Autonomous System Number.                                              |
-| `listen_addr`        | Address and port to listen on.                                               |
-| `keepalive_interval` | Interval to set frequency of sending KEEPALIVE.                              |
-| `hold_interval`      | Interval for hold timer expiry. Suggested value is 3x of KEEPALIVE interval. |
-
-### Neighbor Fields
-
-| Field     | Description                                     |
-|-----------|-------------------------------------------------|
-| `address` | Neighbor address and port.                      |
-| `peer_as` | Expected remote ASN.                            |
-| `passive` | If `true`, do not initiate outbound connection. |
+Router and neighbor settings are defined in TOML. See the [server](examples/configs/server.toml)
+and [client](examples/configs/client.toml) examples.
 
 ## Usage
 
+The binary takes a configuration path followed by a numeric log level:
+
 ```sh
-bgpd <CONFIG_PATH>
+bgpd <CONFIG_PATH> <LOG_LEVEL>
 ```
 
-### Examples
+For example:
 
 ```sh
-bgpd examples/configs/server.toml
-
-bgpd examples/configs/client.toml
+cargo run -- examples/configs/server.toml 3
 ```
 
-## Building & Running
+## Building and Running
+
+Requirements: Rust (edition 2024) and Cargo.
 
 ```sh
-# Build
 make build
+```
 
-# Run example router configurations
+To run the loopback examples, start the passive server first, then the active
+client in another terminal:
+
+```sh
 make server
+# In another terminal:
 make client
 ```
 
-## Current Protocol Support
+## Testing
 
-| Message Type | Status |
-|--------------|--------|
-| OPEN         | ✔️     |
-| KEEPALIVE    | ✔️     |
-| NOTIFICATION | ✔️     |
-| UPDATE       | ✔️     |
+Functional tests require Python 3 and pytest. See the [functional test guide](tests/functional/README.md)
+for setup details. Run them from the project root with:
 
-## Current Limitations
+```sh
+python3 -m venv .venv-functional
+.venv-functional/bin/python -m pip install -r tests/functional/requirements.txt
+make test-functional PYTHON=.venv-functional/bin/python
+```
 
-* No UPDATE message support yet
-* No route advertisement or withdrawal
-* No RIB/FIB implementation
-* No route selection logic
-* No BGP capabilities negotiation
-* No session collision detection
-* No IPv6 support yet
+To generate a self-contained HTML report:
+
+```sh
+make test-functional-html-report PYTHON=.venv-functional/bin/python
+```
 
 ## Roadmap
 
-* UPDATE message support
-* Route advertisements and withdrawals
-* Routing Information Base (RIB)
-* Configuration reload support
-* BGP Unnumbered support
-* IPv6 address families
-* Session registry and management
-* Event-driven timer scheduler
-
-## Requirements
-
-* Rust (edition 2024)
-
-## License
-
-TBD
+- Improve TCP framing and malformed-message validation tests.
+- Strengthen session lifecycle and timer behavior.
+- Implement IPv4 unicast UPDATE handling, then an in-memory RIB and best-path selection.
+- Consider capabilities, configuration reload, IPv6, and BGP unnumbered later.
 
