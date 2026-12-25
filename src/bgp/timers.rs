@@ -9,7 +9,7 @@ const MODULE: &str = "bgp.session";
 pub const MONITOR_PRINT_INTERVAL_KEEPALIVE_S: u64 = 10;
 pub const MONITOR_PRINT_INTERVAL_HOLD_S: u64 = MONITOR_PRINT_INTERVAL_KEEPALIVE_S * 3;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TimerConfig {
     pub keepalive_interval: Duration,
     pub hold_interval: Duration,
@@ -163,5 +163,86 @@ impl Timers {
                 );
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    const KEEPALIVE_INTERVAL: u64 = 10;
+
+    #[test]
+    fn test_timer_negotiation() {
+        struct TestCase {
+            local_hold: u16,
+            peer_hold: u16,
+            expected_neg_hold: u16,
+            expected_neg_keepalive: Duration,
+        };
+        let test_cases = vec![
+            // Peer > Local
+            TestCase {
+                local_hold: 90,
+                peer_hold: 180,
+                expected_neg_hold: 90,
+                expected_neg_keepalive: Duration::from_secs(30),
+            },
+            // Peer < Local
+            TestCase {
+                local_hold: 180,
+                peer_hold: 90,
+                expected_neg_hold: 90,
+                expected_neg_keepalive: Duration::from_secs(30),
+            },
+            // Peer == Local
+            TestCase {
+                local_hold: 90,
+                peer_hold: 90,
+                expected_neg_hold: 90,
+                expected_neg_keepalive: Duration::from_secs(30),
+            },
+            // Keepalive always 1/3rd
+            TestCase {
+                local_hold: 30,
+                peer_hold: 60,
+                expected_neg_hold: 30,
+                expected_neg_keepalive: Duration::from_secs(10),
+            },
+            // Override self initial KEEPALIVE with negotiated value
+            TestCase {
+                local_hold: 15,
+                peer_hold: 40,
+                expected_neg_hold: 15,
+                expected_neg_keepalive: Duration::from_secs(5),
+            },
+            // Keepalive can be fractional
+            TestCase {
+                local_hold: 10,
+                peer_hold: 40,
+                expected_neg_hold: 10,
+                expected_neg_keepalive: Duration::new(3, 333_333_333),
+            },
+        ];
+
+        for test_case in test_cases {
+            let local_cfg =
+                super::TimerConfig::new(KEEPALIVE_INTERVAL, test_case.local_hold as u64);
+            let local_cfg_clone = local_cfg.clone();
+            let mut timers = super::Timers::new(local_cfg);
+            timers.negotiate(test_case.peer_hold);
+            assert_eq!(
+                timers.negotiated_cfg.hold_interval,
+                Duration::from_secs(test_case.expected_neg_hold as u64)
+            );
+            assert_eq!(
+                timers.negotiated_cfg.keepalive_interval,
+                test_case.expected_neg_keepalive
+            );
+            assert_eq!(
+                timers.local_cfg, local_cfg_clone,
+                "Local config should remain unchanged after negotiation"
+            );
+        }
     }
 }
