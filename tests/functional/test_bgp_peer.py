@@ -5,9 +5,11 @@ from lib.bgp import (
     BGP_HEADER_LEN,
     BGP_KEEPALIVE,
     BGP_OPEN,
+    BGP_NOTIFICATION,
     make_keepalive,
     make_open,
     receive_bgp_message,
+    check_peer_tcp_eof
 )
 
 
@@ -101,3 +103,43 @@ def test_router_accepts_new_session_after_disconnect(daemon, peer_socket):
 
         daemon.wait_for_log('"to"="Established"', start_offset=end_marker)
         print(f"Peer #2: Established session successfully, now closing the connection")
+
+
+def test_hold_timer_expiry_sends_notification_and_closes_session(daemon, peer_socket):
+    print(f"Peer #1: Listening on: {peer_socket}")
+    peer_open = make_open(
+        asn=65002,
+        hold_time=3,
+        router_id=0x7F000002,
+    )
+    peer_keepalive = make_keepalive()
+    print(f"Peer #1: Sending BGP messages to bgpd: OPEN + KEEPALIVE")
+    peer_socket.sendall(
+        peer_open + peer_keepalive
+    )
+
+    message_type, _ = receive_bgp_message(peer_socket)
+    assert message_type == BGP_OPEN
+    print(f"Received BGP OPEN message from bgpd")
+
+    message_type, _ = receive_bgp_message(peer_socket)
+    assert message_type == BGP_KEEPALIVE
+    print(f"Received BGP KEEPALIVE message from bgpd")
+
+    _, end_marker = daemon.wait_for_log('"to"="Established"')
+    print(f"Peer #1: Established session successfully, now waiting for hold timer expiry")
+
+    while True:
+        message_type, frame = receive_bgp_message(peer_socket)
+        if message_type == BGP_KEEPALIVE:
+            continue
+        # Expecting NOTIFICATION
+        assert message_type == BGP_NOTIFICATION, f"Unexpected message type: {message_type}"
+        print(f"Received BGP NOTIFICATION message from bgpd")
+        assert frame[BGP_HEADER_LEN:] == b"\x04\x00"  # Check errcode and errsubcode and no data
+        break
+    assert check_peer_tcp_eof(peer_socket), "Peer socket should be closed after notification"
+
+    _, end_marker = daemon.wait_for_log('"m"="HOLD timer expired, tearing down session"', start_offset=end_marker)
+    print(f"Hold timer expired, waiting for notification and session closure")
+    _, end_marker = daemon.wait_for_log('"m"="Tearing down connection with peer"', start_offset=end_marker)
