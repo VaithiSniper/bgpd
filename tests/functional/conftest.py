@@ -1,5 +1,4 @@
 import pytest
-
 from lib.config import free_loopback_port, write_passive_config
 from lib.daemon import BINARY, BgpdDaemon
 

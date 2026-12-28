@@ -18,5 +18,9 @@ client: build
 test-functional: build
 	$(PYTHON) -m pytest tests/functional -v
 
+lint-functional:
+	$(PYTHON) -m ruff check tests/functional
+	$(PYTHON) -m ruff format tests/functional
+
 test-functional-html-report: test-functional
 	$(PYTHON) -m pytest tests/functional --html=$(FUNCTIONAL_TEST_HTML_REPORT) --self-contained-html
