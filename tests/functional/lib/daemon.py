@@ -42,7 +42,9 @@ class BgpdDaemon:
                 time.sleep(0.05)
         raise AssertionError(f"could not connect to bgpd: {last_error}")
 
-    def wait_for_log(self, expected_text: str, timeout: float = 5, start_offset: int = 0) -> tuple[int, int]:
+    def wait_for_log(
+        self, expected_text: str, timeout: float = 5, start_offset: int = 0
+    ) -> tuple[int, int]:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             found_pos = self.read_logs().find(expected_text, start_offset)
