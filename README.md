@@ -40,8 +40,16 @@ make client
 
 ## Testing
 
-Functional tests require Python 3 and pytest. See the [functional test guide](tests/functional/README.md)
-for setup details. Run them from the project root with:
+Run the Rust unit tests with:
+
+```sh
+cargo test
+```
+
+Functional tests use pytest to exercise a loopback BGP peer. They cover the
+OPEN/KEEPALIVE handshake, accepting a new session after disconnect, and hold
+timer expiry. See the [functional test guide](tests/functional/README.md) for
+setup and coverage details. Run them from the project root with:
 
 ```sh
 python3 -m venv .venv-functional
@@ -49,7 +57,9 @@ python3 -m venv .venv-functional
 make test-functional PYTHON=.venv-functional/bin/python
 ```
 
-To generate a self-contained HTML report:
+The functional test guide also documents Python linting and formatting. To
+generate a self-contained HTML report, install `pytest-html` in the virtual
+environment and run:
 
 ```sh
 make test-functional-html-report PYTHON=.venv-functional/bin/python
@@ -57,8 +67,11 @@ make test-functional-html-report PYTHON=.venv-functional/bin/python
 
 ## Roadmap
 
-- Improve TCP framing and malformed-message validation tests.
-- Strengthen session lifecycle and timer behavior.
-- Implement IPv4 unicast UPDATE handling, then an in-memory RIB and best-path selection.
+- Strengthen protocol validation and error handling, including neighbor ASN
+  validation.
+- Make session lifecycle and timer worker shutdown robust; add connection retry
+  and supervision.
+- Implement IPv4 unicast UPDATE handling, then an in-memory RIB and best-path
+  selection.
 - Consider capabilities, configuration reload, IPv6, and BGP unnumbered later.
 

@@ -9,6 +9,8 @@ and Python's standard library for process and socket operations.
 
 - Rust and Cargo, to build `bgpd`.
 - Python 3 and pytest.
+- Ruff, for functional-test linting and formatting (included in the
+  requirements).
 
 Create an isolated environment in the project root and install the test
 dependency:
@@ -30,6 +32,37 @@ make test-functional PYTHON=.venv-functional/bin/python
 `make test-functional` depends on `build`, so it builds the debug binary before
 running pytest. `PYTHON` defaults to `python3`; pass the virtual-environment
 interpreter as above to use the isolated pytest installation.
+
+Run the Rust unit tests separately with `cargo test` from the project root.
+
+## Linting and formatting
+
+Run Ruff on the functional tests with:
+
+```sh
+make lint-functional PYTHON=.venv-functional/bin/python
+```
+
+This target runs `ruff check` and then `ruff format`; formatting is applied to
+the files in place. Review the resulting diff before committing.
+
+## HTML report
+
+Install the optional `pytest-html` plugin into the virtual environment:
+
+```sh
+.venv-functional/bin/python -m pip install pytest-html
+```
+
+Then generate the self-contained report with:
+
+```sh
+make test-functional-html-report PYTHON=.venv-functional/bin/python
+```
+
+The report is written to `tests/functional/functional-report.html`. This target
+depends on `test-functional`, so the suite runs once before the report run and
+then runs a second time to produce the report.
 
 ## Reusing the test support
 
@@ -62,11 +95,21 @@ To run just one case after building:
 
 ## Current coverage
 
-`test_bgp_peer.py` acts as a small independent BGP peer. It checks the daemon's
-returned OPEN fields and declared wire length, checks that the KEEPALIVE is
-exactly the 19-byte BGP header, and checks the daemon log for the transition to
-`Established`.
+Rust unit tests cover the frame reader assembling a message across short reads,
+reading one frame at a time, rejecting a truncated OPEN, FSM handshake
+ordering, and timer negotiation.
 
-This is an initial handshake smoke test. It does not yet test deterministic
-TCP fragmentation/coalescing, malformed messages, UPDATE processing, route
-selection, or interoperability with another full BGP implementation.
+`test_bgp_peer.py` acts as a small independent BGP peer. Its cases cover:
+
+- The OPEN/KEEPALIVE handshake, with the peer KEEPALIVE sent sequentially or in
+  the same write as OPEN. Both cases check the daemon's OPEN fields and wire
+  length, its header-only KEEPALIVE, and the transition to `Established`.
+- Accepting a new session on the same daemon after the first peer disconnects.
+- Hold timer expiry: the daemon sends a Hold Timer Expired NOTIFICATION and
+  closes the TCP connection.
+
+The back-to-back case does not guarantee that TCP delivers both messages in one
+read. Deterministic short-read and frame-boundary behavior is covered by Rust
+unit tests; these tests do not yet cover malformed-message validation, UPDATE
+processing, route selection, or interoperability with a full BGP
+implementation.
